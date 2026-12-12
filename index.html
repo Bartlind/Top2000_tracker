@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Top 2000 Live</title>
+<meta name="theme-color" content="#d4101c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Top 2000">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Archivo+Narrow:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--red:#d4101c;--bg:#141113;--card:#201b1e;--line:#352d31;--ink:#f6f1f2;--mute:#a89ca1;--acc:#ffd23f;--up:#5fd08a;--down:#ff7a7a;--s:1}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body{padding-bottom:calc(72px + env(safe-area-inset-bottom));overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+header{background:var(--red);padding:calc(10px + env(safe-area-inset-top)) 16px 12px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font:700 26px/1.05 "Archivo Narrow",Archivo,sans-serif;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+header h1 b{background:#fff;color:var(--red);padding:1px 7px;border-radius:6px}
+header p{margin:2px 0 0;font-size:13px;opacity:.9}
+main{max-width:720px;margin:0 auto;padding:14px 14px 0}
+.view{display:none}.view.on{display:block}
+nav{position:fixed;left:0;right:0;bottom:0;background:#0d0b0c;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{background:none;border:0;padding:10px 0 12px;font-weight:600;font-size:14px;color:var(--mute);min-height:56px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button svg{width:24px;height:24px}
+nav button.on{color:var(--ink)}nav button.on svg{color:var(--red)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* Nu */
+.now{background:var(--card);border-radius:18px;overflow:hidden;border:1px solid var(--line)}
+.now .art{position:relative;aspect-ratio:1/1;max-height:58vh;width:100%;background:#2b2428 center/cover;display:flex;align-items:flex-end}
+.now .art::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(0,0,0,.85))}
+.now .pos{position:absolute;top:12px;left:12px;background:var(--red);color:#fff;font:700 40px/1 "Archivo Narrow",sans-serif;padding:8px 12px 6px;border-radius:12px;z-index:1}
+.now .pos small{display:block;font:600 11px/1.2 Archivo,sans-serif;opacity:.9}
+.now .meta{position:relative;z-index:1;padding:16px;width:100%}
+.now .t{font:800 28px/1.08 Archivo,sans-serif;margin:0}
+.now .a{font-size:18px;color:#ddd;margin-top:4px}
+.time{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);padding:6px 16px 0;font-variant-numeric:tabular-nums}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#fff;background:rgba(0,0,0,.55);padding:3px 9px;border-radius:99px;margin-bottom:8px}
+.live i{width:8px;height:8px;border-radius:50%;background:#ff3b45;animation:p 1.4s infinite}
+@keyframes p{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.live i{animation:none}}
+.bar{height:4px;background:#3a3236;margin:0 16px;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width 1s linear}
+.dj{display:flex;gap:12px;align-items:center;padding:14px 16px}
+.now .dj{border-top:1px solid var(--line);margin-top:12px}
+.dj img{width:56px;height:56px;border-radius:50%;object-fit:cover;background:#2b2428;flex:none}
+.dj .k{font-size:12px;color:var(--mute)}.dj .n{font-weight:800;font-size:17px;line-height:1.2}.dj .s{font-size:14px;color:var(--mute)}
+.box{border:1px solid var(--line);border-radius:14px;background:var(--card)}
+h2{font:700 20px/1.1 "Archivo Narrow",sans-serif;margin:22px 0 10px}
+.btns{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-weight:600;text-decoration:none;color:var(--ink);flex:1;cursor:pointer}
+.btn.pri{background:var(--red);border-color:var(--red)}
+.btn.sm{flex:none;min-height:40px;font-size:14px}
+
+/* Rijen (schaalbaar met --s) */
+.row{display:grid;grid-template-columns:calc(46px*var(--s)) calc(48px*var(--s)) 1fr auto;gap:calc(10px*var(--s));align-items:center;padding:calc(8px*var(--s)) 4px;border-bottom:1px solid var(--line);content-visibility:auto;contain-intrinsic-size:auto calc(68px*var(--s));font-size:calc(16px*var(--s))}
+.row .n{font:700 calc(22px*var(--s))/1 "Archivo Narrow",sans-serif;text-align:right}
+.row img,.row .ph{width:calc(48px*var(--s));height:calc(48px*var(--s));border-radius:8px;object-fit:cover;background:#2b2428}
+.row .ti{font-weight:600;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .ar{font-size:.875em;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .wh{font-size:max(12px,.75em);color:var(--mute);font-variant-numeric:tabular-nums}
+.row.played{opacity:.5}
+.row.cur{background:rgba(212,16,28,.2);border-radius:10px;opacity:1;box-shadow:inset 3px 0 var(--red)}
+.row.flash{animation:fl 1.6s}
+@keyframes fl{0%,40%{background:rgba(255,210,63,.3)}}
+.row .r{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.chg{font-size:12px;font-weight:700}.chg.risen{color:var(--up)}.chg.fallen{color:var(--down)}.chg.new{color:var(--acc)}.chg.stale{color:var(--mute)}
+.fav{background:none;border:0;width:44px;height:36px;display:grid;place-items:center;color:var(--mute);margin:-4px -6px;cursor:pointer}
+.fav svg{width:22px;height:22px}.fav.on{color:var(--acc)}
+.hr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:14px 4px 6px;border-bottom:2px solid var(--red);font-size:calc(14px*var(--s))}
+.hr b{font:700 calc(18px*var(--s))/1.1 "Archivo Narrow",sans-serif}
+.hr span{color:var(--mute);text-align:right}
+.hr span em{font-style:normal;color:var(--ink);font-weight:600}
+.day{font:700 24px/1.1 "Archivo Narrow",sans-serif;margin:24px 4px 4px;color:var(--acc)}
+
+/* Lijst-tools */
+.tools{position:sticky;top:calc(64px + env(safe-area-inset-top));background:var(--bg);padding:6px 0 8px;z-index:4}
+.tools input[type=search]{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;margin-top:8px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:0 14px;height:36px;font-size:14px;font-weight:600;cursor:pointer}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.size{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px;color:var(--mute)}
+.size input{flex:1;accent-color:var(--red);height:28px}
+.size b{font-size:11px}.size b+input+b{font-size:17px}
+.jump{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;background:var(--red);color:#fff;border:0;border-radius:99px;height:48px;padding:0 18px;font-weight:800;box-shadow:0 6px 20px rgba(0,0,0,.5);display:none;align-items:center;gap:6px;cursor:pointer}
+.jump.on{display:flex}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(134px + env(safe-area-inset-bottom));background:#fff;color:#111;padding:10px 14px;border-radius:12px;font-size:14px;font-weight:600;z-index:7;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+
+.note{background:#2c2410;border:1px solid #5a4a1a;color:#ffe9a3;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+.muted{color:var(--mute);font-size:14px}
+.empty{padding:30px 10px;text-align:center;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.stats b{display:block;font:700 24px/1 "Archivo Narrow",sans-serif}.stats span{font-size:12px;color:var(--mute)}
+.progress{height:8px;background:var(--card);border-radius:99px;overflow:hidden;margin-top:8px;border:1px solid var(--line)}.progress i{display:block;height:100%;background:var(--red)}
+.nextfav{display:flex;gap:12px;align-items:center;padding:12px 14px;margin-top:12px;cursor:pointer;width:100%;text-align:left}
+.nextfav svg{width:28px;height:28px;color:var(--acc);flex:none}
+.nextfav .k{font-size:12px;color:var(--mute)}.nextfav .n{font-weight:800}
+details{margin:12px 0}
+summary{cursor:pointer;font-weight:700;padding:12px 14px;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:"+";font-size:20px;line-height:1}
+details[open] summary::after{content:"–"}
+.imp{padding:0 14px 14px}
+.imp textarea{width:100%;min-height:150px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:10px;font-size:16px;resize:vertical}
+.res{font-size:14px;margin-top:10px}
+.res ul{margin:6px 0 0;padding-left:20px;color:var(--mute)}
+.confirm{display:none;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.confirm.on{display:flex}
+footer{font-size:12px;color:var(--mute);text-align:center;padding:24px 10px 10px}
+footer a{color:var(--mute)}
+</style>
+</head>
+<body>
+<header>
+  <h1><b>2000</b> Top 2000 Live</h1>
+  <p id="sub">Onofficiële app · data van NPO Radio 2</p>
+</header>
+
+<main>
+  <section class="view" id="v-nu">
+    <div id="notice"></div>
+    <div class="now">
+      <div class="art" id="art"><div class="meta"><span class="live"><i></i>Nu op NPO Radio 2</span><p class="t">Laden…</p></div></div>
+      <div class="time"><span id="tEl">0:00</span><span id="tDur"></span></div>
+      <div class="bar"><i id="nbar"></i></div>
+      <div class="dj" id="dj"></div>
+    </div>
+    <div class="btns">
+      <a class="btn pri" href="https://www.nporadio2.nl/online-radio-luisteren/" target="_blank" rel="noopener">Luister live</a>
+      <button class="btn" id="goCur">Toon in lijst</button>
+    </div>
+    <div id="nextFav"></div>
+    <div id="prog"></div>
+    <h2 id="nextH">Hierna</h2>
+    <div id="next"></div>
+    <h2>Net gedraaid</h2>
+    <div id="recent"></div>
+    <h2>Volgende uitzending</h2>
+    <div id="up"></div>
+  </section>
+
+  <section class="view on" id="v-lijst">
+    <div class="tools">
+      <input id="q" type="search" placeholder="Zoek artiest, titel of nummer…" autocomplete="off" enterkeyhint="search">
+      <div class="chips" id="chips"></div>
+      <label class="size">Regels <b>A</b><input type="range" class="sz" min="0.7" max="1.3" step="0.05" aria-label="Regelgrootte"><b>A</b></label>
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <section class="view" id="v-fav">
+    <div id="favTop"></div>
+    <details class="box" id="impBox">
+      <summary>Stemlijst importeren</summary>
+      <div class="imp">
+        <p class="muted" style="margin-top:0">Plak hier je stemlijst, één nummer per regel, bijvoorbeeld <em>Queen - Bohemian Rhapsody</em>. Nummers, streepjes en opsommingstekens mogen erbij staan.</p>
+        <textarea id="impTxt" placeholder="Queen - Bohemian Rhapsody&#10;Billy Joel - Piano Man&#10;Eagles - Hotel California"></textarea>
+        <div class="btns"><button class="btn pri" id="impGo">Zoek en voeg toe</button></div>
+        <div class="res" id="impRes"></div>
+      </div>
+    </details>
+    <label class="size" style="margin-bottom:4px">Regels <b>A</b><input type="range" class="sz" min="0.7" max="1.3" step="0.05" aria-label="Regelgrootte"><b>A</b></label>
+    <div id="favs"></div>
+    <div style="margin-top:18px">
+      <button class="btn sm" id="clrAsk">Alle favorieten wissen</button>
+      <div class="confirm" id="clrConf"><span class="muted">Zeker weten?</span><button class="btn sm pri" id="clrYes">Ja, wissen</button><button class="btn sm" id="clrNo">Annuleer</button></div>
+    </div>
+  </section>
+
+  <footer>Onofficiële fan-app. Lijst, tijden en nu-op-de-radio komen van <a href="https://www.nporadio2.nl/top2000" target="_blank" rel="noopener">nporadio2.nl</a>; het DJ-rooster komt uit de aankondiging van november 2026. Speelduur is berekend uit het uitzendschema (ca.).</footer>
+</main>
+
+<button class="jump on" id="jump"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Naar nu</button>
+<div class="toast" id="toast" role="status"></div>
+
+<nav>
+  <button class="on" data-v="lijst"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Lijst</button>
+  <button data-v="nu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4M3.5 3.5a12 12 0 0 0 0 17M20.5 3.5a12 12 0 0 1 0 17"/></svg>Nu</button>
+  <button data-v="fav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>Favorieten</button>
+</nav>
+
+<script>
+{
+const API='https://www.nporadio2.nl/api/';
+const demo=new URLSearchParams(location.search).get('demo'); // bv. ?demo=2025-12-28T14:00 om de uitzending te simuleren
+const OFF=demo?new Date(demo)-Date.now():0;
+const now=()=>Date.now()+OFF;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const small=u=>u?String(u).replace(/width=\d+/,'width=120').replace(/height=\d+/,'height=120'):'';
+const STAR='<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>';
+const local=s=>s?new Date(String(s).replace(' ','T')):null; // NPO-tijden zijn Nederlandse tijd
+const hm=d=>d?new Date(d).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}):'';
+const dayLong=d=>new Date(d).toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long'});
+const dayShort=d=>new Date(d).toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short'});
+const mmss=ms=>{if(ms==null||ms<0)return'';const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const fold=s=>String(s||'').toLowerCase().replace(/ø/g,'o').replace(/æ/g,'ae').replace(/ß/g,'ss').replace(/œ/g,'oe').normalize('NFD');
+const norm=s=>fold(s).replace(/[̀-ͯ]/g,'').replace(/\(.*?\)|\[.*?\]/g,'').replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* DJ-rooster Top 2000 2026 (elke dag hetzelfde, blokken van 2 uur) */
+const ROSTER=['Tim Op het Broek','Tannaz Hajeby','Klaas van Kruistum','Jorien Renkema','Daniël Lippens & Roelof de Vries','Bart Arens','Annemieke Schollaardt','Paul Rabbering','Ruud de Wild','Jeroen van Inkel','Emmely de Wilt','Morad El Ouakili'];
+const djAt=ms=>ROSTER[Math.floor(new Date(ms).getHours()/2)];
+const blockOf=ms=>{const h=Math.floor(new Date(ms).getHours()/2)*2;return String(h).padStart(2,'0')+':00–'+String((h+2)%24).padStart(2,'0')+':00'};
+
+let chart=[],byN=new Map(),edition=null,filter='alle',order='uitzending',cur=null,liveDj=null;
+const favKey=(a,t)=>'k:'+fold(a).replace(/[\u0300-\u036f]/g,'').replace(/&/g,'and').replace(/[^a-z0-9]/g,'')+'|'+fold(t).replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+let favs=new Set(store.get('t2k-favs',[]));
+// Oude favorieten (NPO-id's) omzetten naar artiest+titel; 'null' was fout en vervalt
+function migrateFavs(){
+  const old=[...favs].filter(f=>!String(f).startsWith('k:'));
+  if(!old.length)return;
+  const byTid=new Map(chart.filter(p=>p.tid).map(p=>[p.tid,p.id]));
+  for(const f of old){favs.delete(f);if(f&&f!=='null'&&byTid.has(f))favs.add(byTid.get(f))}
+  saveFavs();
+}
+const saveFavs=()=>store.set('t2k-favs',[...favs]);
+
+/* ---------- regelgrootte ---------- */
+function setSize(v){v=Math.min(1.3,Math.max(.7,+v||1));document.documentElement.style.setProperty('--s',v);document.querySelectorAll('.sz').forEach(i=>i.value=v);store.set('t2k-size',v)}
+document.querySelectorAll('.sz').forEach(i=>i.addEventListener('input',()=>setSize(i.value)));
+setSize(store.get('t2k-size',1));
+
+/* ---------- toast ---------- */
+let tt;function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),4200)}
+
+/* ---------- tabs ---------- */
+let view='lijst';
+function show(v){
+  view=v;
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  $('jump').classList.toggle('on',v==='lijst');
+  if(v==='fav')renderFavs();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+/* ---------- lijst ophalen ---------- */
+async function loadChart(){
+  const D=new Date(now()),y=D.getFullYear();
+  const years=D.getMonth()===0?[y-1,y-2]:[y,y-1];
+  for(const yr of years){
+    try{
+      const r=await fetch(API+'charts/npo-radio-2-top-2000-van-'+yr+'-12-25');
+      if(!r.ok)continue;
+      const d=await r.json();
+      if(!d.positions||!d.positions.length)continue;
+      edition=yr;
+      chart=d.positions.map(p=>({
+        n:p.position.current,prev:p.position.previous,type:p.position.type,label:p.position.label,
+        title:p.track.title,artist:p.track.artist,cover:small(p.track.coverUrl),id:favKey(p.track.artist,p.track.title),tid:p.track.id,
+        t:p.broadcastUnixTime||null,dur:null
+      }));
+      // Speelduur ≈ tijd tot het volgende nummer (alleen als er echte, niet afgeronde tijden zijn)
+      const byTime=chart.filter(p=>p.t).sort((a,b)=>a.t-b.t);
+      const exact=byTime.filter(p=>new Date(p.t).getSeconds()!==0||new Date(p.t).getMinutes()%5!==0).length>byTime.length*.3;
+      if(exact)for(let i=0;i<byTime.length-1;i++){const d=byTime[i+1].t-byTime[i].t;if(d>60e3&&d<11*60e3)byTime[i].dur=d}
+      migrateFavs();chart.sort((a,b)=>a.n-b.n);byN=new Map(chart.map(p=>[p.n,p]));
+      $('sub').textContent='Lijst '+yr+' · onofficiële app · data van NPO Radio 2';
+      $('notice').innerHTML=yr!==years[0]?'<div class="note">De lijst van '+years[0]+' is nog niet bekendgemaakt. Je ziet nu de lijst van '+yr+' met de tijden van toen; zodra de nieuwe lijst online staat, verschijnt die hier vanzelf.</div>':'';
+      renderChips();renderList();renderProgress();renderNextFav();
+      return;
+    }catch(e){}
+  }
+  $('list').innerHTML='<div class="empty">Lijst kon niet geladen worden. Controleer je internetverbinding.</div>';
+}
+
+const startT=()=>Math.min(...chart.filter(p=>p.t).map(p=>p.t));
+const endT=()=>Math.max(...chart.filter(p=>p.t).map(p=>p.t));
+function schedulePos(){
+  const t0=now();let hit=null;
+  for(const p of chart)if(p.t&&p.t<=t0&&(!hit||p.t>hit.t))hit=p;
+  if(!hit)return null;
+  return t0-endT()>20*60e3?null:hit.n;
+}
+const isLive=()=>chart.length>0&&now()>=startT()&&now()<=endT()+20*60e3;
+const played=p=>isLive()&&p.t&&p.t<now()&&(cur==null||p.n>cur);
+
+/* ---------- rij + uurkop ---------- */
+function rowHtml(p,o={}){
+  const cls=['row'];if(isLive()&&p.n===cur)cls.push('cur');else if(played(p))cls.push('played');
+  const chg=p.type==='new'?'nieuw':p.type==='stale'?'=':esc(p.label);
+  const bits=[];
+  if(o.day&&p.t)bits.push(dayShort(p.t));
+  if(p.t)bits.push(hm(p.t));
+  if(p.dur)bits.push(mmss(p.dur));
+  if(o.dj&&p.t)bits.push(esc(djAt(p.t)));
+  return '<div class="'+cls.join(' ')+'" id="p'+p.n+'"><div class="n">'+p.n+'</div>'
+   +(p.cover?'<img loading="lazy" decoding="async" src="'+esc(p.cover)+'" alt="">':'<div class="ph"></div>')
+   +'<div><div class="ti">'+esc(p.title)+'</div><div class="ar">'+esc(p.artist)+'</div>'+(bits.length?'<div class="wh">'+bits.join(' · ')+'</div>':'')+'</div>'
+   +'<div class="r"><button class="fav'+(favs.has(p.id)?' on':'')+'" data-id="'+esc(p.id)+'" aria-label="Favoriet">'+STAR+'</button><span class="chg '+esc(p.type)+'">'+chg+'</span></div></div>';
+}
+function hourHtml(t){
+  const h=new Date(t);h.setMinutes(0,0,0);const e=new Date(+h+3600e3);
+  return '<div class="hr"><b>'+esc(dayShort(h))+' · '+hm(h)+'–'+hm(e)+'</b><span>DJ <em>'+esc(djAt(+h))+'</em></span></div>';
+}
+const hourKey=t=>t?Math.floor(t/3600e3):null;
+function withHours(rows,o){
+  let out='',last=null;
+  for(const p of rows){const k=hourKey(p.t);if(k!=null&&k!==last){out+=hourHtml(p.t);last=k}out+=rowHtml(p,o)}
+  return out;
+}
+function bindFavs(root){
+  root.querySelectorAll('.fav').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.id;favs.has(id)?favs.delete(id):favs.add(id);saveFavs();
+    document.querySelectorAll('.fav[data-id="'+CSS.escape(id)+'"]').forEach(x=>x.classList.toggle('on',favs.has(id)));
+    renderNextFav();if(view==='fav')renderFavs();
+  });
+}
+
+/* ---------- lijst tonen ---------- */
+const FILTERS=[['alle','Alle 2000'],['nieuw','Nieuw'],['stijger','Grootste stijgers'],['dalers','Grootste dalers'],['1-100','Top 100'],['101-500','101–500'],['501-1000','501–1000'],['1001-2000','1001–2000']];
+function renderChips(){
+  const ord=order==='uitzending'?'2000 → 1':'1 → 2000';
+  $('chips').innerHTML='<button data-o="1" aria-label="Volgorde">'+ord+'</button>'+FILTERS.map(([k,l])=>'<button data-f="'+k+'" class="'+(k===filter?'on':'')+'">'+l+'</button>').join('');
+  $('chips').querySelectorAll('button[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;renderChips();renderList();window.scrollTo(0,0)});
+  $('chips').querySelector('[data-o]').onclick=()=>{order=order==='uitzending'?'nummer':'uitzending';store.set('t2k-order',order);renderChips();renderList();window.scrollTo(0,0)};
+}
+order=store.get('t2k-order','uitzending');
+function renderList(){
+  const q=$('q').value.trim().toLowerCase();
+  let rows=chart.slice();
+  let timeline=true;
+  if(filter==='nieuw')rows=rows.filter(p=>p.type==='new');
+  else if(filter==='stijger'){rows=rows.filter(p=>p.type==='risen').sort((a,b)=>(b.prev-b.n)-(a.prev-a.n)).slice(0,100);timeline=false}
+  else if(filter==='dalers'){rows=rows.filter(p=>p.type==='fallen').sort((a,b)=>(a.prev-a.n)-(b.prev-b.n)).slice(0,100);timeline=false}
+  else if(filter.includes('-')){const[a,b]=filter.split('-').map(Number);rows=rows.filter(p=>p.n>=a&&p.n<=b)}
+  if(q){rows=rows.filter(p=>String(p.n)===q||p.title.toLowerCase().includes(q)||p.artist.toLowerCase().includes(q));timeline=false}
+  if(timeline&&order==='uitzending')rows.sort((a,b)=>b.n-a.n);
+  $('list').innerHTML=rows.length?(timeline?withHours(rows,{}):rows.map(p=>rowHtml(p,{day:true,dj:false})).join('')):'<div class="empty">Niets gevonden.</div>';
+  bindFavs($('list'));
+}
+let qt;$('q').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(renderList,150)});
+
+/* ---------- markering gedraaid / nu bijwerken ---------- */
+let autoJumped=false;
+function markRows(){
+  document.querySelectorAll('.row[id^="p"]').forEach(r=>{
+    const p=byN.get(+r.id.slice(1));if(!p)return;
+    const c=p.n===cur;r.classList.toggle('cur',c);r.classList.toggle('played',!c&&played(p));
+  });
+}
+
+/* ---------- naar huidig nummer ---------- */
+function jumpTo(n){
+  if(filter!=='alle'||$('q').value){filter='alle';$('q').value='';renderChips();renderList()}
+  const el=$('p'+n);if(!el)return;
+  // direct springen (lange lijst); daarna nog eens centreren omdat rijen pas bij zicht hun echte hoogte krijgen
+  el.scrollIntoView({block:'center'});
+  requestAnimationFrame(()=>requestAnimationFrame(()=>el.scrollIntoView({block:'center'})));
+  el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');
+}
+function goNow(){
+  if(view!=='lijst')show('lijst');
+  if(!chart.length)return;
+  const yr=new Date(now()).getFullYear();
+  if(isLive()){const n=cur||schedulePos();if(n){jumpTo(n);return}}
+  if(edition!==yr&&new Date(now()).getMonth()===11){
+    jumpTo(2000);toast('De lijst van '+yr+' is nog niet bekend. Op 25 december om 00:00 begint het met nummer 2000.');return;
+  }
+  if(now()<startT()){jumpTo(2000);toast('Nog niet begonnen: '+dayLong(startT())+' om '+hm(startT())+' begint nummer 2000.');return}
+  jumpTo(1);toast('De Top 2000 van '+edition+' is afgelopen.');
+}
+$('jump').onclick=goNow;$('goCur').onclick=goNow;
+
+/* ---------- voortgang + hierna ---------- */
+function renderProgress(){
+  if(!chart.length||!isLive()){
+    $('prog').innerHTML='';$('nextH').textContent='Zo begint het';
+    const s=chart.length?startT():null,yr=new Date(now()).getFullYear();
+    const first=[2000,1999,1998].map(n=>byN.get(n)).filter(Boolean);
+    $('next').innerHTML=(edition===yr&&s&&now()<s?'<p class="muted">Start: '+esc(dayLong(s))+' om '+hm(s)+' met DJ '+esc(djAt(s))+'.</p>':'<p class="muted">De Top 2000 loopt van 25 december 00:00 tot oudejaarsavond middernacht'+(edition!==yr?'. Hieronder de opening van '+edition+'.':'.')+'</p>')+first.map(p=>rowHtml(p,{dj:true})).join('');
+    bindFavs($('next'));return;
+  }
+  $('nextH').textContent='Hierna';
+  const n=cur||schedulePos()||2000;
+  const pct=Math.round((2000-n)/2000*100);
+  $('prog').innerHTML='<div class="stats"><div><b>'+n+'</b><span>positie nu</span></div><div><b>'+(n-1)+'</b><span>nog te gaan</span></div><div><b>'+pct+'%</b><span>gedraaid</span></div></div><div class="progress"><i style="width:'+pct+'%"></i></div>';
+  const nxt=[];for(let i=n-1;i>=Math.max(1,n-5);i--)if(byN.get(i))nxt.push(byN.get(i));
+  $('next').innerHTML=nxt.map(p=>rowHtml(p,{dj:true})).join('');bindFavs($('next'));
+}
+
+/* ---------- favorieten ---------- */
+function countdown(ms){
+  const d=ms-now();if(d<=0)return'';
+  const m=Math.round(d/60e3),h=Math.floor(m/60),dd=Math.floor(h/24);
+  return dd?'over '+dd+' d '+(h%24)+' u':h?'over '+h+' u '+(m%60)+' min':'over '+m+' min';
+}
+function favRows(){return chart.filter(p=>favs.has(p.id)).sort((a,b)=>(a.t||0)-(b.t||0))}
+function upcomingFav(){const yr=new Date(now()).getFullYear();if(edition!==yr)return null;return favRows().find(p=>p.t&&p.t>now()-4*60e3)}
+function renderNextFav(){
+  const p=upcomingFav();
+  $('nextFav').innerHTML=p?'<button class="box nextfav" id="nfBtn">'+STAR.replace('<svg','<svg')+'<div><div class="k">Jouw volgende favoriet · '+esc(dayShort(p.t))+' '+hm(p.t)+' · '+esc(countdown(p.t))+'</div><div class="n">'+p.n+'. '+esc(p.title)+'</div><div class="muted">'+esc(p.artist)+' · DJ '+esc(djAt(p.t))+'</div></div></button>':'';
+  const b=$('nfBtn');if(b)b.onclick=()=>{show('lijst');jumpTo(p.n)};
+}
+function renderFavs(){
+  const rows=favRows(),yr=new Date(now()).getFullYear();
+  const left=rows.filter(p=>p.t&&p.t>now()).length;
+  const nf=upcomingFav();
+  $('favTop').innerHTML=(edition!==yr&&chart.length?'<div class="note">Dit zijn de tijden van '+edition+'. Zodra de lijst van '+yr+' er is, staan hier de nieuwe posities en tijden; je favorieten blijven bewaard.</div>':'')
+    +'<div class="stats" style="margin-top:0"><div><b>'+rows.length+'</b><span>favorieten in de lijst</span></div><div><b>'+(edition===yr?left:'–')+'</b><span>nog te komen</span></div><div><b>'+(nf?hm(nf.t):'–')+'</b><span>'+(nf?esc(dayShort(nf.t)):'volgende')+'</span></div></div>';
+  if(!rows.length){$('favs').innerHTML='<div class="empty">Nog geen favorieten. Tik op de ster bij een nummer, of importeer je stemlijst hierboven.</div>';return}
+  let out='',lastDay=null;
+  for(const p of rows){
+    const dk=p.t?new Date(p.t).toDateString():'?';
+    if(dk!==lastDay){out+='<div class="day">'+(p.t?esc(dayLong(p.t)):'Tijd onbekend')+'</div>';lastDay=dk}
+    out+=rowHtml(p,{dj:true});
+  }
+  $('favs').innerHTML=out;bindFavs($('favs'));
+}
+/* stemlijst importeren */
+$('impGo').onclick=()=>{
+  if(!chart.length){$('impRes').textContent='Wacht tot de lijst geladen is.';return}
+  const lines=$('impTxt').value.split(/\n/).map(l=>l.replace(/^\s*(\d+[.)]?|[-*•·])\s*/,'').trim()).filter(l=>l.length>2);
+  const found=[],miss=[];
+  for(const l of lines){
+    const parts=l.split(/\s+[-–—|:]\s+|\t/).map(norm).filter(Boolean);
+    const whole=norm(l);
+    let m=null;
+    if(parts.length>=2){
+      const[a,b]=parts;
+      m=chart.find(p=>norm(p.artist)===a&&norm(p.title)===b)||chart.find(p=>norm(p.artist)===b&&norm(p.title)===a)
+       ||chart.find(p=>(norm(p.title)===b&&(norm(p.artist).includes(a)||a.includes(norm(p.artist))))||(norm(p.title)===a&&(norm(p.artist).includes(b)||b.includes(norm(p.artist)))));
+    }
+    if(!m)m=chart.find(p=>whole===norm(p.artist+p.title)||whole===norm(p.title+p.artist));
+    if(!m&&parts.length<2){const c=chart.filter(p=>norm(p.title)===whole);if(c.length===1)m=c[0]}
+    if(m){favs.add(m.id);found.push(m)}else miss.push(l);
+  }
+  saveFavs();renderFavs();renderNextFav();renderList();
+  $('impRes').innerHTML='<b>'+found.length+' gevonden</b>'+(miss.length?', '+miss.length+' niet in de lijst (of anders gespeld):<ul>'+miss.map(m=>'<li>'+esc(m)+'</li>').join('')+'</ul>':'.');
+};
+$('clrAsk').onclick=()=>$('clrConf').classList.add('on');
+$('clrNo').onclick=()=>$('clrConf').classList.remove('on');
+$('clrYes').onclick=()=>{favs.clear();saveFavs();$('clrConf').classList.remove('on');renderFavs();renderNextFav();renderList()};
+
+/* ---------- nu op de radio ---------- */
+let playFrom=null,playUntil=null;
+function tick(){
+  if(!playFrom||!playUntil){$('tEl').textContent='';$('tDur').textContent='';$('nbar').style.width='0';return}
+  const tot=playUntil-playFrom,el=Math.min(tot,Math.max(0,Date.now()-playFrom));
+  $('tEl').textContent=mmss(el);$('tDur').textContent='duur '+mmss(tot);
+  $('nbar').style.width=(el/tot*100)+'%';
+}
+setInterval(tick,1000);
+async function loadNow(){
+  try{
+    const r=await fetch(API+'miniplayer/info?channel=npo-radio-2',{cache:'no-store'});
+    const d=(await r.json()).data;
+    const plays=d.radioTrackPlays?.data||[];
+    const t=plays[0];
+    const bc=d.radioBroadcasts?.data?.[0];
+    const up=d.upcomingBroadcasts?.data?.[0];
+
+    cur=null;
+    if(t&&isLive()&&!demo){ // in demo-modus klopt het echte radionummer niet met de nagebootste tijd
+      const cp=t.cmsChartEditionPositions;
+      const c=Array.isArray(cp)?cp[0]:cp;
+      const v=c&&(c.position?.current??c.position??c.current);
+      if(typeof v==='number')cur=v;
+      if(cur==null){const m=chart.find(p=>norm(p.title)===norm(t.song)&&norm(t.artist).includes(norm(p.artist).slice(0,8)));if(m)cur=m.n}
+    }
+    if(cur==null&&isLive())cur=schedulePos();
+
+    playFrom=local(t?.from);playUntil=local(t?.until);tick();
+    const cover=t?.radioTracks?.coverUrl||'';
+    $('art').style.backgroundImage=cover?'url("'+cover.replace(/"/g,'%22')+'")':'';
+    $('art').innerHTML=(cur?'<div class="pos"><small>Top 2000</small>'+cur+'</div>':'')
+      +'<div class="meta"><span class="live"><i></i>Nu op NPO Radio 2</span><p class="t">'+esc(t?(t.radioTracks?.name||t.song):'Geen nummer')+'</p><div class="a">'+esc(t?t.artist:'')+'</div></div>';
+
+    if(bc){
+      const pres=(bc.radioPresenters||[]).map(p=>p.name).filter(Boolean);
+      const img=bc.radioPhotoAssets?.url360||bc.radioProgrammes?.radioPhotoAssets?.url360||'';
+      const djName=pres.length?pres.join(' & '):(isLive()?djAt(now()):bc.name);
+      $('dj').innerHTML=(img?'<img src="'+esc(img)+'" alt="">':'')
+        +'<div><div class="k">DJ nu · '+esc(hm(local(bc.from)))+'–'+esc(hm(local(bc.until)))+'</div><div class="n">'+esc(djName)+'</div>'
+        +'<div class="s">'+esc(bc.name+(bc.coreBroadcasters?.length?' · '+bc.coreBroadcasters.map(b=>b.name).join(', '):''))+'</div></div>';
+    }
+    if(up){
+      const pres=(up.radioPresenters||[]).map(p=>p.name).filter(Boolean);
+      const img=up.radioPhotoAssets?.url360||'';
+      $('up').innerHTML='<div class="dj box">'+(img?'<img src="'+esc(img)+'" alt="">':'')
+        +'<div><div class="k">'+esc(dayShort(local(up.from)))+' '+esc(hm(local(up.from)))+'–'+esc(hm(local(up.until)))+'</div><div class="n">'+esc(pres.length?pres.join(' & '):up.name)+'</div><div class="s">'+esc(up.name)+'</div></div></div>';
+    }
+    $('recent').innerHTML=plays.slice(1).map(p=>{
+      const m=isLive()?chart.find(c=>norm(c.title)===norm(p.song)):null;
+      const dur=p.until&&p.from?mmss(local(p.until)-local(p.from)):'';
+      return '<div class="row"><div class="n">'+(m?m.n:'')+'</div>'
+        +(p.radioTracks?.coverUrl?'<img loading="lazy" src="'+esc(small(p.radioTracks.coverUrl))+'" alt="">':'<div class="ph"></div>')
+        +'<div><div class="ti">'+esc(p.radioTracks?.name||p.song)+'</div><div class="ar">'+esc(p.artist)+'</div><div class="wh">'+esc(hm(local(p.from)))+(dur?' · '+dur:'')+'</div></div><div></div></div>';
+    }).join('')||'<p class="muted">Nog niets.</p>';
+
+    renderProgress();renderNextFav();
+    if(isLive())markRows();
+    if(!autoJumped&&isLive()&&view==='lijst'&&!$('q').value){autoJumped=true;const n=cur||schedulePos();if(n)jumpTo(n)}
+  }catch(e){
+    const el=$('art').querySelector('.t');if(el)el.textContent='Geen verbinding';
+  }
+}
+
+/* ---------- start ---------- */
+loadChart().then(loadNow);
+setInterval(loadNow,20000);
+setInterval(()=>{if(edition!==new Date(now()).getFullYear()&&new Date(now()).getMonth()===11)loadChart()},30*60e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadNow()});
+}
+</script>
+</body>
+</html>
