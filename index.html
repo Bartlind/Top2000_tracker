@@ -67,6 +67,8 @@ h2{font:700 20px/1.1 "Archivo Narrow",sans-serif;margin:22px 0 10px}
 .row .wh{font-size:max(12px,.75em);color:var(--mute);font-variant-numeric:tabular-nums}
 .row.played{opacity:.5}
 .row.cur{background:rgba(212,16,28,.2);border-radius:10px;opacity:1;box-shadow:inset 3px 0 var(--red)}
+.row.isfav{outline:1.5px solid rgba(255,210,63,.55);outline-offset:-2px;border-radius:10px}
+.row.cur::after{content:"";grid-column:1/-1;height:5px;border-radius:9px;background:linear-gradient(90deg,var(--acc) var(--pg,0%),#3a3236 0);margin:2px 4px 0}
 .row.flash{animation:fl 1.6s}
 @keyframes fl{0%,40%{background:rgba(255,210,63,.3)}}
 .row .r{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
@@ -80,12 +82,29 @@ h2{font:700 20px/1.1 "Archivo Narrow",sans-serif;margin:22px 0 10px}
 .day{font:700 24px/1.1 "Archivo Narrow",sans-serif;margin:24px 4px 4px;color:var(--acc)}
 
 /* Lijst-tools */
-.tools{position:sticky;top:calc(64px + env(safe-area-inset-top));background:var(--bg);padding:6px 0 8px;z-index:4}
+.tools{position:sticky;top:calc(var(--hh,64px) - 1px);background:var(--bg);padding:6px 0 8px;z-index:4}
 .tools input[type=search]{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
 .chips{display:flex;gap:8px;overflow-x:auto;margin-top:8px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:0 14px;height:36px;font-size:14px;font-weight:600;cursor:pointer}
 .chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.srow{display:flex;gap:8px}
+.srow input{flex:1}
+.fbtn{position:relative;flex:none;width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer}
+.fbtn svg{width:22px;height:22px}
+.fbtn[aria-expanded=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fbtn i{position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--acc);display:none}
+.fbtn i.on{display:block}
+.fmenu{margin-top:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.fmenu[hidden]{display:none}
+.fl{font-size:12px;color:var(--mute);font-weight:600;margin:4px 0 6px}
+.fl~.fl{margin-top:12px}
+.chips.wrap{flex-wrap:wrap;overflow:visible;margin-top:0}
+.fmenu .chips button{background:var(--bg)}
+.fmenu .chips button.on{background:var(--ink)}
+#fAct:empty{display:none}
+#fAct{margin-top:8px;display:flex}
+#fAct button{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:99px;border:0;background:var(--ink);color:var(--bg);font-weight:600;font-size:14px;cursor:pointer}
 .size{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px;color:var(--mute)}
 .size input{flex:1;accent-color:var(--red);height:28px}
 .size b{font-size:11px}.size b+input+b{font-size:17px}
@@ -113,6 +132,8 @@ details[open] summary::after{content:"–"}
 .res{font-size:14px;margin-top:10px}
 .res ul{margin:6px 0 0;padding-left:20px;color:var(--mute)}
 .confirm{display:none;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.confirm.on{display:flex}
+.credit{text-align:center;font-size:14px;color:var(--mute);margin:28px 0 0;line-height:1.5}
+.credit b{color:var(--ink)}
 footer{font-size:12px;color:var(--mute);text-align:center;padding:24px 10px 10px}
 footer a{color:var(--mute)}
 </style>
@@ -144,13 +165,25 @@ footer a{color:var(--mute)}
     <div id="recent"></div>
     <h2>Volgende uitzending</h2>
     <div id="up"></div>
+    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2</p>
   </section>
 
   <section class="view on" id="v-lijst">
     <div class="tools">
-      <input id="q" type="search" placeholder="Zoek artiest, titel of nummer…" autocomplete="off" enterkeyhint="search">
-      <div class="chips" id="chips"></div>
-      <label class="size">Regels <b>A</b><input type="range" class="sz" min="0.7" max="1.3" step="0.05" aria-label="Regelgrootte"><b>A</b></label>
+      <div class="srow">
+        <input id="q" type="search" placeholder="Zoek artiest, titel of nummer…" autocomplete="off" enterkeyhint="search">
+        <button class="fbtn" id="fBtn" aria-expanded="false" aria-controls="fMenu" aria-label="Filters en weergave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><i id="fDot"></i></button>
+      </div>
+      <div class="fmenu" id="fMenu" hidden>
+        <div class="fl">Volgorde</div>
+        <div class="chips wrap" id="ordChips"></div>
+        <div class="fl">Toon</div>
+        <div class="chips wrap" id="chips"></div>
+        <div class="fl">Regelgrootte</div>
+        <label class="size" style="margin-top:0"><b>A</b><input type="range" class="sz" min="0.7" max="1.3" step="0.05" aria-label="Regelgrootte"><b>A</b></label>
+        <button class="btn sm" id="fDone" style="width:100%;margin-top:10px">Klaar</button>
+      </div>
+      <div id="fAct"></div>
     </div>
     <div id="list"></div>
   </section>
@@ -174,7 +207,7 @@ footer a{color:var(--mute)}
     </div>
   </section>
 
-  <footer>Onofficiële fan-app. Lijst, tijden en nu-op-de-radio komen van <a href="https://www.nporadio2.nl/top2000" target="_blank" rel="noopener">nporadio2.nl</a>; het DJ-rooster komt uit de aankondiging van november 2026. Speelduur is berekend uit het uitzendschema (ca.).</footer>
+  <footer>Onofficiële app. Lijst, tijden en nu-op-de-radio komen van <a href="https://www.nporadio2.nl/top2000" target="_blank" rel="noopener">nporadio2.nl</a>; het DJ-rooster komt uit de aankondiging van november 2026. Speelduur is berekend uit het uitzendschema (ca.).</footer>
 </main>
 
 <button class="jump on" id="jump"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Naar nu</button>
@@ -182,16 +215,14 @@ footer a{color:var(--mute)}
 
 <nav>
   <button class="on" data-v="lijst"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Lijst</button>
-  <button data-v="nu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4M3.5 3.5a12 12 0 0 0 0 17M20.5 3.5a12 12 0 0 1 0 17"/></svg>Nu</button>
+  <button data-v="nu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2.5"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>Nu</button>
   <button data-v="fav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>Favorieten</button>
 </nav>
 
 <script>
 {
 const API='https://www.nporadio2.nl/api/';
-const demo=new URLSearchParams(location.search).get('demo'); // bv. ?demo=2025-12-28T14:00 om de uitzending te simuleren
-const OFF=demo?new Date(demo)-Date.now():0;
-const now=()=>Date.now()+OFF;
+const now=()=>Date.now();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const small=u=>u?String(u).replace(/width=\d+/,'width=120').replace(/height=\d+/,'height=120'):'';
@@ -222,6 +253,10 @@ function migrateFavs(){
   saveFavs();
 }
 const saveFavs=()=>store.set('t2k-favs',[...favs]);
+
+/* ---------- hoogte van de kop meten (voor de vaste zoekbalk) ---------- */
+const hdrRO=new ResizeObserver(()=>document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px'));
+hdrRO.observe(document.querySelector('header'));
 
 /* ---------- regelgrootte ---------- */
 function setSize(v){v=Math.min(1.3,Math.max(.7,+v||1));document.documentElement.style.setProperty('--s',v);document.querySelectorAll('.sz').forEach(i=>i.value=v);store.set('t2k-size',v)}
@@ -286,13 +321,13 @@ const played=p=>isLive()&&p.t&&p.t<now()&&(cur==null||p.n>cur);
 
 /* ---------- rij + uurkop ---------- */
 function rowHtml(p,o={}){
-  const cls=['row'];if(isLive()&&p.n===cur)cls.push('cur');else if(played(p))cls.push('played');
+  const cls=['row'];if(favs.has(p.id))cls.push('isfav');if(isLive()&&p.n===cur)cls.push('cur');else if(played(p))cls.push('played');
   const chg=p.type==='new'?'nieuw':p.type==='stale'?'=':esc(p.label);
   const bits=[];
   if(o.day&&p.t)bits.push(dayShort(p.t));
-  if(p.t)bits.push(hm(p.t));
-  if(p.dur)bits.push(mmss(p.dur));
-  if(o.dj&&p.t)bits.push(esc(djAt(p.t)));
+  if(p.t)bits.push('Tijd: '+hm(p.t));
+  if(p.dur)bits.push('Duur: '+mmss(p.dur));
+  if(o.dj&&p.t)bits.push('DJ '+esc(djAt(p.t)));
   return '<div class="'+cls.join(' ')+'" id="p'+p.n+'"><div class="n">'+p.n+'</div>'
    +(p.cover?'<img loading="lazy" decoding="async" src="'+esc(p.cover)+'" alt="">':'<div class="ph"></div>')
    +'<div><div class="ti">'+esc(p.title)+'</div><div class="ar">'+esc(p.artist)+'</div>'+(bits.length?'<div class="wh">'+bits.join(' · ')+'</div>':'')+'</div>'
@@ -311,7 +346,7 @@ function withHours(rows,o){
 function bindFavs(root){
   root.querySelectorAll('.fav').forEach(b=>b.onclick=()=>{
     const id=b.dataset.id;favs.has(id)?favs.delete(id):favs.add(id);saveFavs();
-    document.querySelectorAll('.fav[data-id="'+CSS.escape(id)+'"]').forEach(x=>x.classList.toggle('on',favs.has(id)));
+    document.querySelectorAll('.fav[data-id="'+CSS.escape(id)+'"]').forEach(x=>{x.classList.toggle('on',favs.has(id));x.closest('.row')?.classList.toggle('isfav',favs.has(id))});
     renderNextFav();if(view==='fav')renderFavs();
   });
 }
@@ -319,11 +354,23 @@ function bindFavs(root){
 /* ---------- lijst tonen ---------- */
 const FILTERS=[['alle','Alle 2000'],['nieuw','Nieuw'],['stijger','Grootste stijgers'],['dalers','Grootste dalers'],['1-100','Top 100'],['101-500','101–500'],['501-1000','501–1000'],['1001-2000','1001–2000']];
 function renderChips(){
-  const ord=order==='uitzending'?'2000 → 1':'1 → 2000';
-  $('chips').innerHTML='<button data-o="1" aria-label="Volgorde">'+ord+'</button>'+FILTERS.map(([k,l])=>'<button data-f="'+k+'" class="'+(k===filter?'on':'')+'">'+l+'</button>').join('');
-  $('chips').querySelectorAll('button[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;renderChips();renderList();window.scrollTo(0,0)});
-  $('chips').querySelector('[data-o]').onclick=()=>{order=order==='uitzending'?'nummer':'uitzending';store.set('t2k-order',order);renderChips();renderList();window.scrollTo(0,0)};
+  $('ordChips').innerHTML=[['uitzending','2000 → 1 (uitzending)'],['nummer','1 → 2000']].map(([k,l])=>'<button data-o="'+k+'" class="'+(k===order?'on':'')+'">'+l+'</button>').join('');
+  $('chips').innerHTML=FILTERS.map(([k,l])=>'<button data-f="'+k+'" class="'+(k===filter?'on':'')+'">'+l+'</button>').join('');
+  $('chips').querySelectorAll('button[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;renderChips();renderList();window.scrollTo(0,0);menu(false)});
+  $('ordChips').querySelectorAll('button[data-o]').forEach(b=>b.onclick=()=>{order=b.dataset.o;store.set('t2k-order',order);renderChips();renderList();window.scrollTo(0,0)});
+  // actief filter als klein chipje onder de zoekbalk, met kruisje om te wissen
+  const f=FILTERS.find(x=>x[0]===filter);
+  $('fAct').innerHTML=filter!=='alle'?'<button id="fClr" aria-label="Filter wissen">'+esc(f?f[1]:filter)+' <span aria-hidden="true">✕</span></button>':'';
+  if($('fClr'))$('fClr').onclick=()=>{filter='alle';renderChips();renderList();window.scrollTo(0,0)};
+  $('fDot').classList.toggle('on',filter!=='alle'||order!=='uitzending');
 }
+function menu(open){
+  $('fMenu').hidden=!open;$('fBtn').setAttribute('aria-expanded',open);
+}
+$('fBtn').onclick=e=>{e.stopPropagation();menu($('fMenu').hidden)};
+$('fDone').onclick=()=>menu(false);
+document.addEventListener('click',e=>{if(!$('fMenu').hidden&&!e.composedPath().some(el=>el.id==='fMenu'||el.id==='fBtn'))menu(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
 order=store.get('t2k-order','uitzending');
 function renderList(){
   const q=$('q').value.trim().toLowerCase();
@@ -382,7 +429,7 @@ function renderProgress(){
   }
   $('nextH').textContent='Hierna';
   const n=cur||schedulePos()||2000;
-  const pct=Math.round((2000-n)/2000*100);
+  const pct=Math.floor((2000-n)/2000*100);
   $('prog').innerHTML='<div class="stats"><div><b>'+n+'</b><span>positie nu</span></div><div><b>'+(n-1)+'</b><span>nog te gaan</span></div><div><b>'+pct+'%</b><span>gedraaid</span></div></div><div class="progress"><i style="width:'+pct+'%"></i></div>';
   const nxt=[];for(let i=n-1;i>=Math.max(1,n-5);i--)if(byN.get(i))nxt.push(byN.get(i));
   $('next').innerHTML=nxt.map(p=>rowHtml(p,{dj:true})).join('');bindFavs($('next'));
@@ -445,9 +492,10 @@ $('clrYes').onclick=()=>{favs.clear();saveFavs();$('clrConf').classList.remove('
 let playFrom=null,playUntil=null;
 function tick(){
   if(!playFrom||!playUntil){$('tEl').textContent='';$('tDur').textContent='';$('nbar').style.width='0';return}
-  const tot=playUntil-playFrom,el=Math.min(tot,Math.max(0,Date.now()-playFrom));
-  $('tEl').textContent=mmss(el);$('tDur').textContent='duur '+mmss(tot);
+  const tot=playUntil-playFrom,el=Math.min(tot,Math.max(0,now()-playFrom));
+  $('tEl').textContent='Gespeeld: '+mmss(el);$('tDur').textContent='Duur: '+mmss(tot);
   $('nbar').style.width=(el/tot*100)+'%';
+  document.querySelectorAll('.row.cur').forEach(r=>r.style.setProperty('--pg',(el/tot*100).toFixed(1)+'%'));
 }
 setInterval(tick,1000);
 async function loadNow(){
@@ -460,7 +508,7 @@ async function loadNow(){
     const up=d.upcomingBroadcasts?.data?.[0];
 
     cur=null;
-    if(t&&isLive()&&!demo){ // in demo-modus klopt het echte radionummer niet met de nagebootste tijd
+    if(t&&isLive()){
       const cp=t.cmsChartEditionPositions;
       const c=Array.isArray(cp)?cp[0]:cp;
       const v=c&&(c.position?.current??c.position??c.current);
@@ -469,11 +517,12 @@ async function loadNow(){
     }
     if(cur==null&&isLive())cur=schedulePos();
 
-    playFrom=local(t?.from);playUntil=local(t?.until);tick();
-    const cover=t?.radioTracks?.coverUrl||'';
+    const tr=t;
+    playFrom=local(tr?.from);playUntil=local(tr?.until);
+    const cover=tr?.radioTracks?.coverUrl||'';
     $('art').style.backgroundImage=cover?'url("'+cover.replace(/"/g,'%22')+'")':'';
     $('art').innerHTML=(cur?'<div class="pos"><small>Top 2000</small>'+cur+'</div>':'')
-      +'<div class="meta"><span class="live"><i></i>Nu op NPO Radio 2</span><p class="t">'+esc(t?(t.radioTracks?.name||t.song):'Geen nummer')+'</p><div class="a">'+esc(t?t.artist:'')+'</div></div>';
+      +'<div class="meta"><span class="live"><i></i>Nu op NPO Radio 2</span><p class="t">'+esc(tr?(tr.radioTracks?.name||tr.song):'Geen nummer')+'</p><div class="a">'+esc(tr?tr.artist:'')+'</div></div>';
 
     if(bc){
       const pres=(bc.radioPresenters||[]).map(p=>p.name).filter(Boolean);
@@ -494,11 +543,12 @@ async function loadNow(){
       const dur=p.until&&p.from?mmss(local(p.until)-local(p.from)):'';
       return '<div class="row"><div class="n">'+(m?m.n:'')+'</div>'
         +(p.radioTracks?.coverUrl?'<img loading="lazy" src="'+esc(small(p.radioTracks.coverUrl))+'" alt="">':'<div class="ph"></div>')
-        +'<div><div class="ti">'+esc(p.radioTracks?.name||p.song)+'</div><div class="ar">'+esc(p.artist)+'</div><div class="wh">'+esc(hm(local(p.from)))+(dur?' · '+dur:'')+'</div></div><div></div></div>';
+        +'<div><div class="ti">'+esc(p.radioTracks?.name||p.song)+'</div><div class="ar">'+esc(p.artist)+'</div><div class="wh">Tijd: '+esc(hm(local(p.from)))+(dur?' · Duur: '+dur:'')+'</div></div><div></div></div>';
     }).join('')||'<p class="muted">Nog niets.</p>';
 
     renderProgress();renderNextFav();
     if(isLive())markRows();
+    tick();
     if(!autoJumped&&isLive()&&view==='lijst'&&!$('q').value){autoJumped=true;const n=cur||schedulePos();if(n)jumpTo(n)}
   }catch(e){
     const el=$('art').querySelector('.t');if(el)el.textContent='Geen verbinding';
