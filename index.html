@@ -66,6 +66,8 @@ h2{font:700 20px/1.1 "Archivo Narrow",sans-serif;margin:22px 0 10px}
 .row .ar{font-size:.875em;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .wh{font-size:max(12px,.75em);color:var(--mute);font-variant-numeric:tabular-nums}
 .row.played{opacity:.5}
+/* alleen zichtbare regels opmaken: scheelt veel bij 2000 nummers */
+#list>.row{content-visibility:auto;contain-intrinsic-size:auto calc(64px*var(--s))}
 .row.cur{background:rgba(212,16,28,.2);border-radius:10px;opacity:1;box-shadow:inset 3px 0 var(--red)}
 /* kader in de kleur van het lijstje (gestreept als meerdere lijstjes het nummer hebben) */
 .row.cur{--pb:rgba(212,16,28,.2)}
@@ -227,6 +229,7 @@ footer a{color:var(--mute)}
       <div id="fAct"></div>
     </div>
     <div id="list"></div>
+    <div id="sres" hidden></div>
   </section>
 
   <section class="view" id="v-feiten">
@@ -470,20 +473,30 @@ $('fDone').onclick=()=>menu(false);
 document.addEventListener('click',e=>{if(!$('fMenu').hidden&&!e.composedPath().some(el=>el.id==='fMenu'||el.id==='fBtn'))menu(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
 order=store.get('t2k-order','uitzending');
-function renderList(){
-  const q=$('q').value.trim().toLowerCase();
-  let rows=chart.slice();
-  let timeline=true;
+function baseRows(){
+  let rows=chart.slice(),timeline=true;
   if(filter==='nieuw')rows=rows.filter(p=>p.type==='new');
   else if(filter==='stijger'){rows=rows.filter(p=>p.type==='risen').sort((a,b)=>(b.prev-b.n)-(a.prev-a.n)).slice(0,100);timeline=false}
   else if(filter==='dalers'){rows=rows.filter(p=>p.type==='fallen').sort((a,b)=>(a.prev-a.n)-(b.prev-b.n)).slice(0,100);timeline=false}
   else if(filter.includes('-')){const[a,b]=filter.split('-').map(Number);rows=rows.filter(p=>p.n>=a&&p.n<=b)}
-  if(q){rows=rows.filter(p=>String(p.n)===q||p.title.toLowerCase().includes(q)||p.artist.toLowerCase().includes(q));timeline=false}
+  return {rows,timeline};
+}
+// De hele lijst wordt alleen opgebouwd als er iets aan de lijst zelf verandert, niet bij elke letter in de zoekbalk
+function renderList(){
+  const {rows,timeline}=baseRows();
   if(timeline&&order==='uitzending')rows.sort((a,b)=>b.n-a.n);
   $('list').innerHTML=rows.length?(timeline?withHours(rows,{}):rows.map(p=>rowHtml(p,{day:true,dj:false})).join('')):'<div class="empty">Niets gevonden.</div>';
   bindFavs($('list'));
+  renderSearch();
 }
-let qt;$('q').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(renderList,150)});
+function renderSearch(){
+  const q=$('q').value.trim().toLowerCase();
+  if(!q){if(!$('sres').hidden){$('sres').hidden=true;$('sres').innerHTML='';$('list').hidden=false}return}
+  const rows=baseRows().rows.filter(p=>String(p.n)===q||p.title.toLowerCase().includes(q)||p.artist.toLowerCase().includes(q)).slice(0,300);
+  $('sres').innerHTML=rows.length?rows.map(p=>rowHtml(p,{day:true,dj:false})).join(''):'<div class="empty">Niets gevonden.</div>';
+  bindFavs($('sres'));$('list').hidden=true;$('sres').hidden=false;
+}
+let qt;$('q').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(renderSearch,$('q').value?120:0)});
 
 /* ---------- markering gedraaid / nu bijwerken ---------- */
 let autoJumped=false;
@@ -496,8 +509,9 @@ function markRows(){
 
 /* ---------- naar huidig nummer ---------- */
 function jumpTo(n){
-  if(filter!=='alle'||$('q').value){filter='alle';$('q').value='';renderChips();renderList()}
-  const el=$('p'+n);if(!el)return;
+  if(filter!=='alle'){filter='alle';$('q').value='';renderChips();renderList()}
+  else if($('q').value){$('q').value='';renderSearch()}
+  const el=$('list').querySelector('#p'+n);if(!el)return; // zoek in de lijst zelf (Nu toont dezelfde nummers ook)
   // direct springen (lange lijst); daarna nog eens centreren omdat rijen pas bij zicht hun echte hoogte krijgen
   el.scrollIntoView({block:'center'});
   requestAnimationFrame(()=>requestAnimationFrame(()=>el.scrollIntoView({block:'center'})));
