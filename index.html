@@ -160,6 +160,7 @@ details[open] summary::after{content:"–"}
 .confirm{display:none;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.confirm.on{display:flex}
 .credit{text-align:center;font-size:14px;color:var(--mute);margin:28px 0 0;line-height:1.5}
 .credit b{color:var(--ink)}
+.credit .ver{font-size:12px;opacity:.8}
 .facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
 .fact{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
 .fact h3{margin:0 0 6px;font:700 19px/1.15 "Archivo Narrow",sans-serif}
@@ -208,7 +209,7 @@ footer a{color:var(--mute)}
     <div id="recent"></div>
     <h2>Volgende uitzending</h2>
     <div id="up"></div>
-    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2</p>
+    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.1 · 13-12-2026</span></p>
   </section>
 
   <section class="view on" id="v-lijst">
@@ -291,9 +292,11 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const small=u=>u?String(u).replace(/width=\d+/,'width=120').replace(/height=\d+/,'height=120'):'';
 const STAR='<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>';
 const local=s=>s?new Date(String(s).replace(' ','T')):null; // NPO-tijden zijn Nederlandse tijd
-const hm=d=>d?new Date(d).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}):'';
-const dayLong=d=>new Date(d).toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long'});
-const dayShort=d=>new Date(d).toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short'});
+// datumopmaak één keer aanmaken en hergebruiken (per keer aanmaken is erg traag bij 2000 regels)
+const F_HM=new Intl.DateTimeFormat('nl-NL',{hour:'2-digit',minute:'2-digit'}),F_DL=new Intl.DateTimeFormat('nl-NL',{weekday:'long',day:'numeric',month:'long'}),F_DS=new Intl.DateTimeFormat('nl-NL',{weekday:'short',day:'numeric',month:'short'});
+const hm=d=>d?F_HM.format(new Date(d)):'';
+const dayLong=d=>F_DL.format(new Date(d));
+const dayShort=d=>F_DS.format(new Date(d));
 const mmss=ms=>{if(ms==null||ms<0)return'';const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const fold=s=>String(s||'').toLowerCase().replace(/ø/g,'o').replace(/æ/g,'ae').replace(/ß/g,'ss').replace(/œ/g,'oe').normalize('NFD');
 const norm=s=>fold(s).replace(/[̀-ͯ]/g,'').replace(/\(.*?\)|\[.*?\]/g,'').replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
@@ -373,6 +376,7 @@ function show(v){
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 
 /* ---------- lijst ophalen ---------- */
+let chartSig='';
 async function loadChart(){
   const D=new Date(now()),y=D.getFullYear();
   const years=D.getMonth()===0?[y-1,y-2]:[y,y-1];
@@ -382,6 +386,9 @@ async function loadChart(){
       if(!r.ok)continue;
       const d=await r.json();
       if(!d.positions||!d.positions.length)continue;
+      const sig=yr+':'+d.positions.length+':'+d.positions.map(p=>p.position.current+'/'+(p.broadcastUnixTime||0)).join(',').length+':'+d.positions.slice(0,3).map(p=>p.track.title+p.broadcastUnixTime).join('|');
+      if(sig===chartSig&&chart.length)return; // niets veranderd: niets opnieuw opbouwen
+      chartSig=sig;
       edition=yr;
       chart=d.positions.map(p=>({
         n:p.position.current,prev:p.position.previous,type:p.position.type,label:p.position.label,
@@ -398,7 +405,7 @@ async function loadChart(){
       migrateFavs();chart.sort((a,b)=>a.n-b.n);byN=new Map(chart.map(p=>[p.n,p]));
       $('sub').textContent='Lijst '+yr+' · onofficiële app · data van NPO Radio 2';
       $('notice').innerHTML=yr!==years[0]?'<div class="note">De lijst van '+years[0]+' is nog niet bekendgemaakt. Je ziet nu de lijst van '+yr+' met de tijden van toen; zodra de nieuwe lijst online staat, verschijnt die hier vanzelf.</div>':'';
-      renderChips();renderList();renderProgress();renderNextFav();
+      renderChips();renderList(true);renderProgress();renderNextFav();
       if(view==='feiten')renderFacts();if(view==='fav')renderFavs();
       return;
     }catch(e){}
@@ -407,8 +414,11 @@ async function loadChart(){
 }
 
 const times=()=>chart.filter(p=>p.t).map(p=>p.t);
-const startT=()=>{const a=times();return a.length?Math.min(...a):null};
-const endT=()=>{const a=times();return a.length?Math.max(...a):null};
+// begin/eind van de uitzending onthouden zolang de lijst hetzelfde is (werd anders voor elke regel opnieuw berekend)
+let spanFor=null,span=[null,null];
+function chartSpan(){if(spanFor!==chart){const a=times();span=a.length?[Math.min(...a),Math.max(...a)]:[null,null];spanFor=chart}return span}
+const startT=()=>chartSpan()[0];
+const endT=()=>chartSpan()[1];
 function schedulePos(){
   const t0=now();let hit=null;
   for(const p of chart)if(p.t&&p.t<=t0&&(!hit||p.t>hit.t))hit=p;
@@ -482,7 +492,10 @@ function baseRows(){
   return {rows,timeline};
 }
 // De hele lijst wordt alleen opgebouwd als er iets aan de lijst zelf verandert, niet bij elke letter in de zoekbalk
-function renderList(){
+let listPending=false;
+function renderList(bg){
+  if(bg&&document.activeElement===$('q')&&$('list').children.length>1){listPending=true;renderSearch();return} // wacht tot je klaar bent met zoeken
+  listPending=false;
   const {rows,timeline}=baseRows();
   if(timeline&&order==='uitzending')rows.sort((a,b)=>b.n-a.n);
   $('list').innerHTML=rows.length?(timeline?withHours(rows,{}):rows.map(p=>rowHtml(p,{day:true,dj:false})).join('')):'<div class="empty">Niets gevonden.</div>';
@@ -496,6 +509,7 @@ function renderSearch(){
   $('sres').innerHTML=rows.length?rows.map(p=>rowHtml(p,{day:true,dj:false})).join(''):'<div class="empty">Niets gevonden.</div>';
   bindFavs($('sres'));$('list').hidden=true;$('sres').hidden=false;
 }
+$('q').addEventListener('blur',()=>{if(listPending)setTimeout(renderList,300)});
 let qt;$('q').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(renderSearch,$('q').value?120:0)});
 
 /* ---------- markering gedraaid / nu bijwerken ---------- */
@@ -881,10 +895,17 @@ async function renderFacts(){
 /* ---------- start ---------- */
 {const v=store.get('t2k-view','lijst');if(v!=='lijst'&&$('v-'+v))show(v)} // na verversen op hetzelfde tabblad blijven
 loadChart().then(loadNow);
-setInterval(()=>{if(edition!==new Date(now()).getFullYear()&&new Date(now()).getMonth()===11)loadChart()},30*60e3);
-function wake(){if(document.hidden)return;if(edition!==new Date(now()).getFullYear()&&new Date(now()).getMonth()===11)loadChart();loadNow()}
+// nieuwe lijst nog niet binnen (december)? hooguit eens per 10 minuten opnieuw proberen
+let chartTry=Date.now();
+function maybeNewChart(){
+  if(edition===new Date(now()).getFullYear()||new Date(now()).getMonth()!==11)return;
+  if(Date.now()-chartTry<10*60e3)return;
+  chartTry=Date.now();loadChart();
+}
+setInterval(maybeNewChart,60e3);
+function wake(){if(document.hidden)return;maybeNewChart();if(Date.now()-lastLoad>5000)loadNow()}
 document.addEventListener('visibilitychange',wake);
-addEventListener('pageshow',wake);addEventListener('focus',wake);
+addEventListener('pageshow',wake);
 }
 </script>
 </body>
