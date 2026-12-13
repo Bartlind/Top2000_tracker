@@ -66,8 +66,8 @@ h2{font:700 20px/1.1 "Archivo Narrow",sans-serif;margin:22px 0 10px}
 .row .ar{font-size:.875em;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .wh{font-size:max(12px,.75em);color:var(--mute);font-variant-numeric:tabular-nums}
 .row.played{opacity:.5}
-/* alleen zichtbare regels opmaken: scheelt veel bij 2000 nummers */
-#list>.row{content-visibility:auto;contain-intrinsic-size:auto calc(64px*var(--s))}
+/* de lijst wordt per uur pas echt gevuld als dat stuk in beeld komt (scheelt heel veel op telefoons) */
+.blk:empty{min-height:var(--bh)}
 .row.cur{background:rgba(212,16,28,.2);border-radius:10px;opacity:1;box-shadow:inset 3px 0 var(--red)}
 /* kader in de kleur van het lijstje (gestreept als meerdere lijstjes het nummer hebben) */
 .row.cur{--pb:rgba(212,16,28,.2)}
@@ -209,7 +209,7 @@ footer a{color:var(--mute)}
     <div id="recent"></div>
     <h2>Volgende uitzending</h2>
     <div id="up"></div>
-    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.1 · 13-12-2026</span></p>
+    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.2 · 13-12-2026</span></p>
   </section>
 
   <section class="view on" id="v-lijst">
@@ -498,9 +498,35 @@ function renderList(bg){
   listPending=false;
   const {rows,timeline}=baseRows();
   if(timeline&&order==='uitzending')rows.sort((a,b)=>b.n-a.n);
-  $('list').innerHTML=rows.length?(timeline?withHours(rows,{}):rows.map(p=>rowHtml(p,{day:true,dj:false})).join('')):'<div class="empty">Niets gevonden.</div>';
-  bindFavs($('list'));
+  blkObs.disconnect();blocks=[];blkOf=new Map();
+  if(!rows.length){$('list').innerHTML='<div class="empty">Niets gevonden.</div>';renderSearch();return}
+  if(!timeline){$('list').innerHTML=rows.map(p=>rowHtml(p,{day:true,dj:false})).join('');bindFavs($('list'));renderSearch();return}
+  // in blokken per uur verdelen; elk blok krijgt pas regels als het (bijna) in beeld komt
+  let html='',last;
+  for(const p of rows){
+    const k=hourKey(p.t);
+    if(!blocks.length||k!==last){blocks.push({rows:[],head:k!=null?p.t:null});last=k}
+    const b=blocks.length-1;blocks[b].rows.push(p);blkOf.set(p.n,b);
+  }
+  const rh=Math.round((Math.max(46,48*sizeNow())+16*sizeNow()+2));
+  for(let i=0;i<blocks.length;i++)html+=(blocks[i].head!=null?hourHtml(blocks[i].head):'')+'<div class="blk" data-b="'+i+'" style="--bh:'+(blocks[i].rows.length*rh)+'px"></div>';
+  $('list').innerHTML=html;
+  $('list').querySelectorAll('.blk').forEach(b=>blkObs.observe(b));
   renderSearch();
+}
+let blocks=[],blkOf=new Map();
+const sizeNow=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s'))||1;
+function fillBlk(el){
+  if(!el||el.childElementCount)return;
+  const b=blocks[+el.dataset.b];if(!b)return;
+  el.innerHTML=b.rows.map(p=>rowHtml(p,{})).join('');
+  bindFavs(el);blkObs.unobserve(el);
+}
+const blkObs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)fillBlk(e.target)}),{rootMargin:'1200px 0px'});
+// regel n zeker in de pagina zetten (bij springen); ook de blokken eromheen, zodat het niet verspringt
+function ensureRow(n){
+  const b=blkOf.get(n);if(b==null)return;
+  for(let i=Math.max(0,b-2);i<=Math.min(blocks.length-1,b+2);i++)fillBlk($('list').querySelector('.blk[data-b="'+i+'"]'));
 }
 function renderSearch(){
   const q=$('q').value.trim().toLowerCase();
@@ -525,6 +551,7 @@ function markRows(){
 function jumpTo(n){
   if(filter!=='alle'){filter='alle';$('q').value='';renderChips();renderList()}
   else if($('q').value){$('q').value='';renderSearch()}
+  ensureRow(n);
   const el=$('list').querySelector('#p'+n);if(!el)return; // zoek in de lijst zelf (Nu toont dezelfde nummers ook)
   // direct springen (lange lijst); daarna nog eens centreren omdat rijen pas bij zicht hun echte hoogte krijgen
   el.scrollIntoView({block:'center'});
