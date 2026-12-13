@@ -348,7 +348,7 @@ let tt;function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add(
 /* ---------- tabs ---------- */
 let view='lijst';
 function show(v){
-  view=v;
+  view=v;store.set('t2k-view',v);
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
   $('jump').classList.toggle('on',v==='lijst');
@@ -620,16 +620,24 @@ $('clrYes').onclick=()=>{favs.clear();saveFavs();$('clrConf').classList.remove('
 /* ---------- nu op de radio ---------- */
 let playFrom=null,playUntil=null;
 function tick(){
+  if(document.hidden)return;
+  const since=Date.now()-lastLoad,over=playUntil&&now()>playUntil.getTime()+3000;
+  // elke 20 s verversen (ook na slaapstand, als timers stillagen), en elke 5 s zodra het nummer voorbij is
+  // na afloop: eerst 2 minuten elke 5 s kijken, daarna elke 15 s (tussen nummers praat de DJ of is er nieuws)
+  if(lastLoad&&(since>20000||(over&&since>(now()-playUntil<120000?5000:15000))))loadNow();
   if(!playFrom||!playUntil){$('tEl').textContent='';$('tDur').textContent='';$('nbar').style.width='0';return}
+  if(over){$('tEl').textContent='Afgelopen · wachten op het volgende nummer…'}
   const tot=playUntil-playFrom,el=Math.min(tot,Math.max(0,now()-playFrom));
-  $('tEl').textContent='Gespeeld: '+mmss(el);$('tDur').textContent='Duur: '+mmss(tot);
+  if(!over)$('tEl').textContent='Gespeeld: '+mmss(el);$('tDur').textContent='Duur: '+mmss(tot);
   $('nbar').style.width=(el/tot*100)+'%';
   document.querySelectorAll('.row.cur').forEach(r=>r.style.setProperty('--pg',(el/tot*100).toFixed(1)+'%'));
 }
 setInterval(tick,1000);
+let lastLoad=0,loading=false;
 async function loadNow(){
+  if(loading)return;loading=true;lastLoad=Date.now();
   try{
-    const r=await fetch(API+'miniplayer/info?channel=npo-radio-2',{cache:'no-store'});
+    const r=await fetch(API+'miniplayer/info?channel=npo-radio-2&_='+Math.floor(Date.now()/5000),{cache:'no-store'});
     const d=(await r.json()).data;
     const plays=d.radioTrackPlays?.data||[];
     const t=plays[0];
@@ -681,7 +689,7 @@ async function loadNow(){
     if(!autoJumped&&isLive()&&view==='lijst'&&!$('q').value){autoJumped=true;const n=cur||schedulePos();if(n)jumpTo(n)}
   }catch(e){
     const el=$('art').querySelector('.t');if(el)el.textContent='Geen verbinding';
-  }
+  }finally{loading=false}
 }
 
 /* ---------- feiten ---------- */
@@ -824,10 +832,12 @@ async function renderFacts(){
 }
 
 /* ---------- start ---------- */
+{const v=store.get('t2k-view','lijst');if(v!=='lijst'&&$('v-'+v))show(v)} // na verversen op hetzelfde tabblad blijven
 loadChart().then(loadNow);
-setInterval(loadNow,20000);
 setInterval(()=>{if(edition!==new Date(now()).getFullYear()&&new Date(now()).getMonth()===11)loadChart()},30*60e3);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(edition!==new Date(now()).getFullYear()&&new Date(now()).getMonth()===11)loadChart();loadNow()});
+function wake(){if(document.hidden)return;if(edition!==new Date(now()).getFullYear()&&new Date(now()).getMonth()===11)loadChart();loadNow()}
+document.addEventListener('visibilitychange',wake);
+addEventListener('pageshow',wake);addEventListener('focus',wake);
 }
 </script>
 </body>
