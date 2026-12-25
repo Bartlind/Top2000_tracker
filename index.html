@@ -216,7 +216,7 @@ footer a{color:var(--mute)}
     <div id="recent"></div>
     <h2>Volgende uitzending</h2>
     <div id="up"></div>
-    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.9 · 25-12-2026</span></p>
+    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.10 · 25-12-2026</span></p>
   </section>
 
   <section class="view on" id="v-lijst">
@@ -528,7 +528,7 @@ function jumpHour(k){
   const hr=$('list').querySelector('.blk[data-b="'+i+'"]').previousElementSibling;if(!hr)return;
   const go=()=>window.scrollTo(0,hr.getBoundingClientRect().top+scrollY-document.querySelector('.tools').getBoundingClientRect().bottom+2);
   go();requestAnimationFrame(()=>requestAnimationFrame(go));
-  hr.classList.remove('flash');void hr.offsetWidth;hr.classList.add('flash');
+  flash(hr);
 }
 $('fDone').onclick=()=>menu(false);
 document.addEventListener('click',e=>{if(!$('fMenu').hidden&&!e.composedPath().some(el=>el.id==='fMenu'||el.id==='fBtn'))menu(false)});
@@ -628,7 +628,7 @@ function openAtCur(){
   if(view!=='lijst'||!isLive()||filter!=='alle'||$('q').value)return;
   const n=cur||schedulePos();if(!n)return;
   if(cur)autoJumped=true;
-  jumpTo(n);openedAt={n,y:scrollY};
+  jumpTo(n,!cur);openedAt={n,y:scrollY};
 }
 function markRows(){
   document.querySelectorAll('.row[id^="p"]').forEach(r=>{
@@ -638,7 +638,13 @@ function markRows(){
 }
 
 /* ---------- naar huidig nummer ---------- */
-function jumpTo(n){
+// kort laten oplichten; oude markeringen weghalen, anders lichten die opnieuw op zodra het tabblad weer zichtbaar wordt
+function flash(el){
+  document.querySelectorAll('.flash').forEach(x=>x.classList.remove('flash'));
+  void el.offsetWidth;el.classList.add('flash');
+}
+document.addEventListener('animationend',e=>{if(e.animationName==='fl')e.target.classList.remove('flash')});
+function jumpTo(n,quiet){
   if(filter!=='alle'){filter='alle';$('q').value='';renderChips();renderList()}
   else if($('q').value){$('q').value='';renderSearch()}
   ensureRow(n);
@@ -646,7 +652,7 @@ function jumpTo(n){
   // direct springen (lange lijst); daarna nog eens centreren omdat rijen pas bij zicht hun echte hoogte krijgen
   el.scrollIntoView({block:'center'});
   requestAnimationFrame(()=>requestAnimationFrame(()=>el.scrollIntoView({block:'center'})));
-  el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');
+  if(!quiet)flash(el);
 }
 function goNow(){
   if(view!=='lijst')show('lijst');
