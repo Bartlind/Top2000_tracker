@@ -216,7 +216,7 @@ footer a{color:var(--mute)}
     <div id="recent"></div>
     <h2>Volgende uitzending</h2>
     <div id="up"></div>
-    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.8 · 25-12-2026</span></p>
+    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.9 · 25-12-2026</span></p>
   </section>
 
   <section class="view on" id="v-lijst">
@@ -390,7 +390,7 @@ function show(v){
   if(v==='feiten')renderFacts();
   window.scrollTo(0,0);
 }
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{show(b.dataset.v);if(b.dataset.v==='lijst')openAtCur()});
 
 /* ---------- lijst ophalen ---------- */
 let chartSig='';
@@ -622,7 +622,14 @@ $('q').addEventListener('blur',()=>{if(listPending)setTimeout(renderList,300)});
 let qt;$('q').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(renderSearch,$('q').value?120:0)});
 
 /* ---------- markering gedraaid / nu bijwerken ---------- */
-let autoJumped=false;
+let autoJumped=false,openedAt=null;
+// Lijst opent bij het nummer dat nu speelt (niet als je nog een zoekopdracht of filter open hebt staan)
+function openAtCur(){
+  if(view!=='lijst'||!isLive()||filter!=='alle'||$('q').value)return;
+  const n=cur||schedulePos();if(!n)return;
+  if(cur)autoJumped=true;
+  jumpTo(n);openedAt={n,y:scrollY};
+}
 function markRows(){
   document.querySelectorAll('.row[id^="p"]').forEach(r=>{
     const p=byN.get(+r.id.slice(1));if(!p)return;
@@ -873,7 +880,8 @@ function renderNow(){
     renderProgress();renderNextFav();
     if(isLive())markRows();
     tick();
-    if(!autoJumped&&isLive()&&view==='lijst'&&!$('q').value){autoJumped=true;const n=cur||schedulePos();if(n)jumpTo(n)}
+    // bij het starten is eerst op het schema gesprongen; klopt dat niet met de radio en heb je nog niet gescrold, dan bijstellen
+    if(!autoJumped&&isLive()&&view==='lijst'){autoJumped=true;if(!openedAt||(openedAt.n!==cur&&Math.abs(scrollY-openedAt.y)<150))openAtCur()}
 }
 
 /* ---------- feiten ---------- */
@@ -1049,7 +1057,8 @@ async function renderFacts(){
 
 /* ---------- start ---------- */
 {const v=store.get('t2k-view','lijst');if(v!=='lijst'&&$('v-'+v))show(v)} // na verversen op hetzelfde tabblad blijven
-loadChart().then(loadNow);
+if('scrollRestoration' in history)history.scrollRestoration='manual';
+loadChart().then(()=>{openAtCur();return loadNow()});
 // nieuwe lijst nog niet binnen (december)? hooguit eens per 10 minuten opnieuw proberen
 let chartTry=Date.now();
 function maybeNewChart(){
@@ -1058,7 +1067,10 @@ function maybeNewChart(){
   chartTry=Date.now();loadChart();
 }
 setInterval(maybeNewChart,60e3);
-function wake(){if(document.hidden)return;maybeNewChart();if(Date.now()-lastLoad>5000)loadNow()}
+let hidAt=0;
+function wake(){if(document.hidden){hidAt=Date.now();return}
+  if(hidAt&&Date.now()-hidAt>5*60e3)openAtCur(); // app na een tijdje weer geopend
+  hidAt=0;maybeNewChart();if(Date.now()-lastLoad>5000)loadNow()}
 document.addEventListener('visibilitychange',wake);
 addEventListener('pageshow',wake);
 }
