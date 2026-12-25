@@ -208,6 +208,7 @@ footer a{color:var(--mute)}
       <a class="btn pri" href="https://www.nporadio2.nl/online-radio-luisteren/" target="_blank" rel="noopener">Luister live</a>
       <button class="btn" id="goCur">Toon in lijst</button>
     </div>
+    <label class="size">Vertraging radio<input type="range" id="dly" min="0" max="60" step="1" aria-label="Vertraging van de radio in seconden"><span id="dlyV" style="min-width:32px;text-align:right">20 s</span></label>
     <div id="nextFav"></div>
     <div id="prog"></div>
     <h2 id="nextH">Hierna</h2>
@@ -216,7 +217,7 @@ footer a{color:var(--mute)}
     <div id="recent"></div>
     <h2>Volgende uitzending</h2>
     <div id="up"></div>
-    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.6 · 14-12-2026</span></p>
+    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.7 · 25-12-2026</span></p>
   </section>
 
   <section class="view on" id="v-lijst">
@@ -315,6 +316,9 @@ const mmss=ms=>{if(ms==null||ms<0)return'';const s=Math.round(ms/1000);return Ma
 const fold=s=>String(s||'').toLowerCase().replace(/ø/g,'o').replace(/æ/g,'ae').replace(/ß/g,'ss').replace(/œ/g,'oe').normalize('NFD');
 const norm=s=>fold(s).replace(/[̀-ͯ]/g,'').replace(/\(.*?\)|\[.*?\]/g,'').replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+// internetradio loopt achter op de zender: alles rond het huidige nummer rekent met wat je nu hoort
+let delay=Math.min(60,Math.max(0,+store.get('t2k-delay',20)||0));
+const heard=()=>Date.now()-delay*1000;
 
 /* DJ-rooster Top 2000 2026 (elke dag hetzelfde, blokken van 2 uur) */
 const ROSTER=['Tim Op het Broek','Tannaz Hajeby','Klaas van Kruistum','Jorien Renkema','Daniël Lippens & Roelof de Vries','Bart Arens','Annemieke Schollaardt','Paul Rabbering','Ruud de Wild','Jeroen van Inkel','Emmely de Wilt','Morad El Ouakili'];
@@ -435,7 +439,7 @@ function chartSpan(){if(spanFor!==chart){const a=times();span=a.length?[Math.min
 const startT=()=>chartSpan()[0];
 const endT=()=>chartSpan()[1];
 function schedulePos(){
-  const t0=now();let hit=null;
+  const t0=heard();let hit=null;
   for(const p of chart)if(p.t&&p.t<=t0&&(!hit||p.t>hit.t))hit=p;
   if(!hit)return null;
   return t0-endT()>20*60e3?null:hit.n;
@@ -789,13 +793,16 @@ $('clrYes').onclick=()=>{favs.clear();saveFavs();$('clrConf').classList.remove('
 let playFrom=null,playUntil=null;
 function tick(){
   if(document.hidden)return;
-  const since=Date.now()-lastLoad,over=playUntil&&now()>playUntil.getTime()+3000;
+  const since=Date.now()-lastLoad,over=playUntil&&heard()>playUntil.getTime()+3000;
+  // op de zender (zonder vertraging) afgelopen? dan alvast het volgende nummer ophalen
+  const a0=nowData?.radioTrackPlays?.data?.[0],air=a0?.until?now()-local(a0.until):0;
   // elke 20 s verversen (ook na slaapstand, als timers stillagen), en elke 5 s zodra het nummer voorbij is
   // na afloop: eerst 2 minuten elke 5 s kijken, daarna elke 15 s (tussen nummers praat de DJ of is er nieuws)
-  if(lastLoad&&(since>20000||(over&&since>(now()-playUntil<120000?5000:15000))))loadNow();
+  if(lastLoad&&(since>20000||(air>3000&&since>(air<120000?5000:15000))))loadNow();
+  if(a0&&(nowData.radioTrackPlays.data[heardIdx()]?.from??null)!==shownFrom){renderNow();return} // volgende nummer is nu ook bij jou begonnen
   if(!playFrom||!playUntil){$('tEl').textContent='';$('tDur').textContent='';$('nbar').style.width='0';return}
   if(over){$('tEl').textContent='Afgelopen · wachten op het volgende nummer…'}
-  const tot=playUntil-playFrom,el=Math.min(tot,Math.max(0,now()-playFrom));
+  const tot=playUntil-playFrom,el=Math.min(tot,Math.max(0,heard()-playFrom));
   if(!over)$('tEl').textContent='Gespeeld: '+mmss(el);$('tDur').textContent='Duur: '+mmss(tot);
   $('nbar').style.width=(el/tot*100)+'%';
   document.querySelectorAll('.row.cur').forEach(r=>r.style.setProperty('--pg',(el/tot*100).toFixed(1)+'%'));
@@ -806,9 +813,22 @@ async function loadNow(){
   if(loading)return;loading=true;lastLoad=Date.now();
   try{
     const r=await fetch(API+'miniplayer/info?channel=npo-radio-2&_='+Math.floor(Date.now()/5000),{cache:'no-store'});
-    const d=(await r.json()).data;
-    const plays=d.radioTrackPlays?.data||[];
-    const t=plays[0];
+    const j=await r.json();if(!j.data)throw 0;
+    nowData=j.data;renderNow();
+  }catch(e){
+    const el=$('art').querySelector('.t');if(el)el.textContent='Geen verbinding';
+  }finally{loading=false}
+}
+let nowData=null,shownFrom=null;
+// het nummer dat je nu hoort: het nieuwste dat (met vertraging) al begonnen is
+function heardIdx(){
+  const a=nowData?.radioTrackPlays?.data||[],i=a.findIndex(p=>p.from&&local(p.from)<=heard());
+  return i<0?Math.max(0,a.length-1):i;
+}
+function renderNow(){
+    const d=nowData,idx=heardIdx();
+    const plays=(d.radioTrackPlays?.data||[]).slice(idx);
+    const t=plays[0];shownFrom=t?.from??null;
     const bc=d.radioBroadcasts?.data?.[0];
     const up=d.upcomingBroadcasts?.data?.[0];
 
@@ -817,7 +837,7 @@ async function loadNow(){
       const cp=t.cmsChartEditionPositions;
       const c=Array.isArray(cp)?cp[0]:cp;
       const v=c&&(c.position?.current??c.position??c.current);
-      if(typeof v==='number')cur=v;
+      if(+v>0&&byN.has(+v))cur=+v; // NPO stuurt de positie als tekst
       if(cur==null){const m=chart.find(p=>norm(p.title)===norm(t.song)&&norm(t.artist).includes(norm(p.artist).slice(0,8)));if(m)cur=m.n}
     }
     if(cur==null&&isLive())cur=schedulePos();
@@ -855,10 +875,14 @@ async function loadNow(){
     if(isLive())markRows();
     tick();
     if(!autoJumped&&isLive()&&view==='lijst'&&!$('q').value){autoJumped=true;const n=cur||schedulePos();if(n)jumpTo(n)}
-  }catch(e){
-    const el=$('art').querySelector('.t');if(el)el.textContent='Geen verbinding';
-  }finally{loading=false}
 }
+function setDelay(v){
+  delay=Math.min(60,Math.max(0,+v||0));store.set('t2k-delay',delay);
+  $('dly').value=delay;$('dlyV').textContent=delay+' s';
+  if(nowData)renderNow();
+}
+$('dly').oninput=e=>setDelay(e.target.value);
+setDelay(delay);
 
 /* ---------- feiten ---------- */
 let prevChart=null,prevFor=null;
