@@ -222,7 +222,7 @@ footer a{color:var(--mute)}
     <div id="recent"></div>
     <h2>Volgende uitzending</h2>
     <div id="up"></div>
-    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.13 · 26-12-2026</span></p>
+    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.14 · 26-12-2026</span></p>
   </section>
 
   <section class="view on" id="v-lijst">
@@ -1070,7 +1070,8 @@ async function renderFacts(){
 /* ---------- Kijk: op Android de NPO Luister-app openen (niet geinstalleerd: Play Store), elders de site ---------- */
 if(/Android/i.test(navigator.userAgent)){
   const k=$('kijk');
-  k.href='intent://npo.nl/luister#Intent;scheme=https;package=nl.omroep.npo.luister;end';
+  // de app opent alleen podcast- en eventlinks, er is geen link naar live radio
+  k.href='intent://npo.nl/luister/podcasts/416-top-2000-a-gogo#Intent;scheme=https;package=nl.omroep.npo.luister;end';
   k.removeAttribute('target');k.setAttribute('aria-label','Open de NPO Luister-app');
 }
 
