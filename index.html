@@ -118,6 +118,9 @@ h2{font:700 20px/1.1 "Archivo Narrow",sans-serif;margin:22px 0 10px}
 .srow{display:flex;gap:8px}
 .srow input{flex:1}
 .fbtn{position:relative;flex:none;width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer}
+.fbtn[hidden],.castinfo[hidden]{display:none}
+#castBtn{height:auto;min-height:46px}#castBtn.on{background:var(--red);border-color:var(--red);color:#fff}
+.castinfo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:14px}
 .fbtn svg{width:22px;height:22px}
 .fbtn[aria-expanded=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .fbtn i{position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--acc);display:none}
@@ -207,7 +210,9 @@ footer a{color:var(--mute)}
     <div class="btns">
       <a class="btn pri" href="https://www.nporadio2.nl/online-radio-luisteren/" target="_blank" rel="noopener">Luister live</a>
       <button class="btn" id="goCur">Toon in lijst</button>
+      <button class="fbtn" id="castBtn" aria-label="Cast naar speaker of tv" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12a8 8 0 0 1 8 8M3 16a4 4 0 0 1 4 4M3 20h.01"/></svg></button>
     </div>
+    <div id="castInfo" class="castinfo" hidden><span></span><button class="btn sm" id="castStop">Stop casten</button></div>
     <div id="nextFav"></div>
     <div id="prog"></div>
     <h2 id="nextH">Hierna</h2>
@@ -216,7 +221,7 @@ footer a{color:var(--mute)}
     <div id="recent"></div>
     <h2>Volgende uitzending</h2>
     <div id="up"></div>
-    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.10 · 25-12-2026</span></p>
+    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.11 · 26-12-2026</span></p>
   </section>
 
   <section class="view on" id="v-lijst">
@@ -1060,6 +1065,42 @@ async function renderFacts(){
         bars(gain.slice(0,5).map(([a,v])=>[a,v]),Math.max(1,gain[0][1]),v=>'+'+v)));
   }
 }
+
+/* ---------- casten naar Google Home / Chromecast (Chrome op Android en computer) ---------- */
+const CAST_URL='https://icecast.omroep.nl/radio2-bb-mp3';
+let castCtx=null;
+const castErr=e=>{const c=e&&e.code||e;if(c==='cancel')return;toast(c==='receiver_unavailable'?'Geen speaker of tv gevonden. Zit je telefoon op dezelfde wifi?':'Casten lukte niet. Probeer het nog eens.')};
+async function castPlay(){
+  const m=new chrome.cast.media.MediaInfo(CAST_URL,'audio/mpeg');
+  m.streamType=chrome.cast.media.StreamType.LIVE;
+  const md=new chrome.cast.media.MusicTrackMediaMetadata();
+  md.title='NPO Radio 2 Top 2000';md.artist='Live';md.images=[new chrome.cast.Image(new URL('icon-512.png',location.href).href)];
+  m.metadata=md;
+  const err=await castCtx.getCurrentSession().loadMedia(new chrome.cast.media.LoadRequest(m));if(err)throw err;
+}
+function castUi(){
+  const on=castCtx.getCastState()==='CONNECTED',ses=on&&castCtx.getCurrentSession();
+  $('castBtn').classList.toggle('on',on);$('castInfo').hidden=!on;
+  if(on)$('castInfo').firstElementChild.textContent='Speelt op '+(ses?.getCastDevice()?.friendlyName||'je apparaat');
+}
+window.__onGCastApiAvailable=ok=>{
+  if(!ok||!window.cast?.framework)return;
+  castCtx=cast.framework.CastContext.getInstance();
+  castCtx.setOptions({receiverApplicationId:chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,autoJoinPolicy:chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED});
+  castCtx.addEventListener(cast.framework.CastContextEventType.CAST_STATE_CHANGED,castUi);
+  $('castBtn').hidden=false;castUi();
+};
+$('castBtn').onclick=async()=>{
+  try{
+    const was=!!castCtx.getCurrentSession();
+    const e=await castCtx.requestSession();if(e)throw e;
+    if(!was&&castCtx.getCurrentSession())await castPlay();
+    castUi();
+  }catch(e){castErr(e)}
+};
+$('castStop').onclick=()=>castCtx.endCurrentSession(true);
+// pas laden als de app zelf klaar is, zodat het starten niet trager wordt
+setTimeout(()=>{const x=document.createElement('script');x.src='https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';x.async=true;document.head.appendChild(x)},2500);
 
 /* ---------- start ---------- */
 {const v=store.get('t2k-view','lijst');if(v!=='lijst'&&$('v-'+v))show(v)} // na verversen op hetzelfde tabblad blijven
