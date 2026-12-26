@@ -209,7 +209,7 @@ footer a{color:var(--mute)}
     </div>
     <div class="btns">
       <a class="btn pri" href="https://www.nporadio2.nl/online-radio-luisteren/" target="_blank" rel="noopener" aria-label="Luister live">Luister</a>
-      <a class="btn" href="https://www.nporadio2.nl/live" target="_blank" rel="noopener" aria-label="Kijk live naar de videostream">Kijk</a>
+      <a class="btn" id="kijk" href="https://www.nporadio2.nl/live" target="_blank" rel="noopener" aria-label="Kijk live naar de videostream">Kijk</a>
       <button class="btn" id="goCur">In lijst</button>
       <button class="fbtn" id="castBtn" aria-label="Cast de radio naar speaker of tv" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12a8 8 0 0 1 8 8M3 16a4 4 0 0 1 4 4M3 20h.01"/></svg></button>
     </div>
@@ -222,7 +222,7 @@ footer a{color:var(--mute)}
     <div id="recent"></div>
     <h2>Volgende uitzending</h2>
     <div id="up"></div>
-    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.12 · 26-12-2026</span></p>
+    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.13 · 26-12-2026</span></p>
   </section>
 
   <section class="view on" id="v-lijst">
@@ -1065,6 +1065,13 @@ async function renderFacts(){
         'Meeste nummers erbij: <b>'+esc(gain[0][0])+'</b> (+'+gain[0][1]+'). Meeste kwijt: <b>'+esc(loss[0][0])+'</b> ('+loss[0][1]+').',
         bars(gain.slice(0,5).map(([a,v])=>[a,v]),Math.max(1,gain[0][1]),v=>'+'+v)));
   }
+}
+
+/* ---------- Kijk: op Android de NPO Luister-app openen (niet geinstalleerd: Play Store), elders de site ---------- */
+if(/Android/i.test(navigator.userAgent)){
+  const k=$('kijk');
+  k.href='intent://npo.nl/luister#Intent;scheme=https;package=nl.omroep.npo.luister;end';
+  k.removeAttribute('target');k.setAttribute('aria-label','Open de NPO Luister-app');
 }
 
 /* ---------- casten naar Google Home / Chromecast (Chrome op Android en computer) ---------- */
