@@ -207,6 +207,7 @@ footer a{color:var(--mute)}
       <div class="bar"><i id="nbar"></i></div>
       <div class="dj" id="dj"></div>
     </div>
+    <p id="estNote" class="note" style="margin:12px 0 0" hidden>NPO geeft nu geen nummers door. Dit is het nummer volgens het uitzendschema en kan een paar minuten afwijken.</p>
     <div class="btns">
       <a class="btn pri" id="kijk" href="https://www.nporadio2.nl/live" target="_blank" rel="noopener" aria-label="Luister of kijk live">Luister / kijk</a>
       <button class="btn" id="goCur">Toon in lijst</button>
@@ -221,7 +222,7 @@ footer a{color:var(--mute)}
     <div id="recent"></div>
     <h2>Volgende uitzending</h2>
     <div id="up"></div>
-    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.15 · 26-12-2026</span></p>
+    <p class="credit">Gemaakt door <b>Bart Lindhout</b><br>Onofficiële app, niet van NPO Radio 2<br><span class="ver">Versie 1.16 · 29-12-2026</span></p>
   </section>
 
   <section class="view on" id="v-lijst">
@@ -816,11 +817,11 @@ function tick(){
   // elke 20 s verversen (ook na slaapstand, als timers stillagen), en elke 5 s zodra het nummer voorbij is
   // na afloop: eerst 2 minuten elke 5 s kijken, daarna elke 15 s (tussen nummers praat de DJ of is er nieuws)
   if(lastLoad&&(since>20000||(air>3000&&since>(air<120000?5000:15000))))loadNow();
-  if(a0&&(nowData.radioTrackPlays.data[heardIdx()]?.from??null)!==shownFrom){renderNow();return} // volgende nummer is nu ook bij jou begonnen
+  if(nowData&&nowKey()!==shownFrom){renderNow();return} // volgende nummer is nu ook bij jou begonnen
   if(!playFrom||!playUntil){$('tEl').textContent='';$('tDur').textContent='';$('nbar').style.width='0';return}
   if(over){$('tEl').textContent='Afgelopen · wachten op het volgende nummer…'}
   const tot=playUntil-playFrom,el=Math.min(tot,Math.max(0,heard()-playFrom));
-  if(!over)$('tEl').textContent='Gespeeld: '+mmss(el);$('tDur').textContent='Duur: '+mmss(tot);
+  if(!over)$('tEl').textContent='Gespeeld: '+(String(shownFrom).startsWith('schema')?'± ':'')+mmss(el);$('tDur').textContent='Duur: '+mmss(tot);
   $('nbar').style.width=(el/tot*100)+'%';
   document.querySelectorAll('.row.cur').forEach(r=>r.style.setProperty('--pg',(el/tot*100).toFixed(1)+'%'));
 }
@@ -842,15 +843,30 @@ function heardIdx(){
   const a=nowData?.radioTrackPlays?.data||[],i=a.findIndex(p=>p.from&&local(p.from)<=heard());
   return i<0?Math.max(0,a.length-1):i;
 }
+// Geeft NPO al minuten niets nieuws door, dan het uitzendschema gebruiken.
+// Nummers begonnen op 28/29 dec doorgaans zo'n 45 s later dan gepland (50 gemeten, uiterste afwijking bijna 2 minuten).
+const SCHED_LAG=45e3,STALE=4*60e3;
+function schedNow(){
+  if(!isLive())return null;
+  const l=nowData?.radioTrackPlays?.data?.[0],end=l?+(local(l.until)||+local(l.from)+6*60e3):0,h=heard();
+  if(h-end<STALE)return null;
+  let hit=null;
+  for(const p of chart)if(p.t&&p.t+SCHED_LAG<=h&&(!hit||p.t>hit.t))hit=p;
+  return hit&&hit.t+SCHED_LAG>end-60e3?hit:null; // alleen als dit echt na het laatst bekende nummer komt
+}
+const nowKey=()=>{const e=schedNow();return e?'schema'+e.n:nowData?.radioTrackPlays?.data?.[heardIdx()]?.from??null};
 function renderNow(){
-    const d=nowData,idx=heardIdx();
+    const d=nowData,est=schedNow(),idx=heardIdx();
     const plays=(d.radioTrackPlays?.data||[]).slice(idx);
-    const t=plays[0];shownFrom=t?.from??null;
+    if(est)plays.unshift({song:est.title,artist:est.artist,radioTracks:{name:est.title,coverUrl:est.cover.replace(/(width|height)=120/g,'$1=500')}});
+    const t=plays[0];shownFrom=nowKey();
+    $('estNote').hidden=!est;
     const bc=d.radioBroadcasts?.data?.[0];
     const up=d.upcomingBroadcasts?.data?.[0];
 
     cur=null;
-    if(t&&isLive()){
+    if(est)cur=est.n;
+    else if(t&&isLive()){
       const cp=t.cmsChartEditionPositions;
       const c=Array.isArray(cp)?cp[0]:cp;
       const v=c&&(c.position?.current??c.position??c.current);
@@ -860,11 +876,11 @@ function renderNow(){
     if(cur==null&&isLive())cur=schedulePos();
 
     const tr=t;
-    playFrom=local(tr?.from);playUntil=local(tr?.until);
+    playFrom=est?new Date(est.t+SCHED_LAG):local(tr?.from);playUntil=est?(est.dur?new Date(est.t+SCHED_LAG+est.dur):null):local(tr?.until);
     const cover=tr?.radioTracks?.coverUrl||'';
     $('art').style.backgroundImage=cover?'url("'+cover.replace(/"/g,'%22')+'")':'';
     $('art').innerHTML=(cur?'<div class="pos"><small>Top 2000</small>'+cur+'</div>':'')
-      +'<div class="meta"><span class="live"><i></i>Nu op NPO Radio 2</span><p class="t">'+esc(tr?(tr.radioTracks?.name||tr.song):'Geen nummer')+'</p><div class="a">'+esc(tr?tr.artist:'')+'</div></div>';
+      +'<div class="meta"><span class="live"><i></i>'+(est?'Nu volgens het schema':'Nu op NPO Radio 2')+'</span><p class="t">'+esc(tr?(tr.radioTracks?.name||tr.song):'Geen nummer')+'</p><div class="a">'+esc(tr?tr.artist:'')+'</div></div>';
 
     if(bc){
       const pres=(bc.radioPresenters||[]).map(p=>p.name).filter(Boolean);
